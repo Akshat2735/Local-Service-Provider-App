@@ -1,0 +1,70 @@
+{
+  "users": [
+    {
+      "name": "Demo User",
+      "email": "demo@smartlocal.com",
+      "password": "password123",
+      "role": "user",
+      "location": {
+        "lat": 28.6139,
+        "lng": 77.209
+      }
+    },
+    {
+      "name": "SmartLocal Admin",
+      "email": "admin@smartlocal.com",
+      "password": "admin123",
+      "role": "admin",
+      "location": {
+        "lat": 13.0827,
+        "lng": 80.2707
+      }
+    }
+  ],
+  "providers": [
+    {
+      "name": "Ravi Electrician",
+      "service": "Electrician",
+      "price": 300,
+      "rating": 4.5,
+      "location": {
+        "lat": 13.0827,
+        "lng": 80.2707
+      },
+      "description": "Trusted home wiring, switchboard, and fan repair specialist in Chennai."
+    },
+    {
+      "name": "Suresh Plumber",
+      "service": "Plumber",
+      "price": 250,
+      "rating": 4.2,
+      "location": {
+        "lat": 13.05,
+        "lng": 80.25
+      },
+      "description": "Quick pipe leak repair, tap fitting, and bathroom maintenance support."
+    },
+    {
+      "name": "Amit AC Repair",
+      "service": "Technician",
+      "price": 500,
+      "rating": 4.8,
+      "location": {
+        "lat": 13.1,
+        "lng": 80.3
+      },
+      "description": "AC servicing, cooling diagnostics, and appliance technician visits."
+    }
+  ],
+  "bookings": [
+    {
+      "service": "Electrician",
+      "date": "2026-04-15T10:00:00.000Z",
+      "time": "10:30",
+      "address": "12 Anna Salai, Chennai",
+      "price": 300,
+      "status": "confirmed",
+      "paymentStatus": "paid"
+    }
+  ]
+}
