@@ -812,6 +812,16 @@ img {
   width: 100%;
 }
 
+.provider-card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.provider-secondary-cta {
+  width: 100%;
+}
+
 .map-panel {
   position: sticky;
   top: 96px;
@@ -1116,6 +1126,11 @@ img {
   color: var(--warning);
 }
 
+.status-badge.cancelled {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .dashboard-table-shell,
 .admin-table-wrap {
   overflow-x: auto;
@@ -1239,6 +1254,10 @@ img {
   width: min(430px, 100%);
 }
 
+.rating-modal {
+  width: min(480px, 100%);
+}
+
 .modal-animated {
   animation: modalIn 0.24s ease;
 }
@@ -1276,6 +1295,97 @@ img {
   background: var(--success-soft);
   color: var(--success);
   font-weight: 700;
+}
+
+.booking-price-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.booking-price-stat {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card-muted);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.booking-price-stat span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.booking-price-stat strong {
+  font-size: 1.1rem;
+}
+
+.provider-chat-modal {
+  width: min(520px, 100%);
+}
+
+.dashboard-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dashboard-action-button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+
+.dashboard-action-muted {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.rating-form {
+  display: grid;
+  gap: 16px;
+}
+
+.rating-form textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card-muted);
+  color: var(--text);
+  resize: vertical;
+}
+
+.rating-form textarea:focus {
+  outline: none;
+  border-color: rgba(37, 99, 235, 0.28);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.rating-stars {
+  display: flex;
+  gap: 10px;
+}
+
+.rating-star {
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-muted);
+  color: #cbd5e1;
+  font-size: 1.5rem;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.rating-star:hover,
+.rating-star.active {
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.24);
+  transform: translateY(-2px);
 }
 
 .payment-processing-block {
@@ -1448,6 +1558,8 @@ img {
   .admin-stats-grid,
   .provider-highlight-row,
   .provider-meta,
+  .provider-card-actions,
+  .booking-price-panel,
   .hero-showcase-grid,
   .hero-trust-bar {
     grid-template-columns: 1fr;
@@ -1478,6 +1590,10 @@ img {
   .booking-info {
     align-items: flex-start;
     text-align: left;
+  }
+
+  .dashboard-actions {
+    flex-direction: column;
   }
 
   .chat-bubble {

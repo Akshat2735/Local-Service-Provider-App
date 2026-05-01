@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { getProviderResponse } from '../utils/providerChat';
 
 const socket = io(
   process.env.REACT_APP_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
@@ -28,7 +29,7 @@ function formatBookingSummary(bookings) {
   return `You have ${bookings.length} booking${bookings.length > 1 ? 's' : ''}: ${summary}.`;
 }
 
-function getBotResponse(message, bookings) {
+function getSupportResponse(message, bookings) {
   const normalizedMessage = message.toLowerCase();
 
   if (normalizedMessage.includes('booking')) {
@@ -61,23 +62,51 @@ function getBotResponse(message, bookings) {
   return "I'm here to help! Ask about bookings, services, or prices.";
 }
 
-function Chat({ roomId = 'smartlocal-support', bookings = [] }) {
+function createInitialMessages(provider) {
+  if (provider) {
+    return [
+      {
+        sender: provider.name,
+        message: `Hi, I'm ${provider.name}. Ask about price, availability, time, or location.`,
+        timestamp: new Date().toISOString(),
+      },
+    ];
+  }
+
+  return [
+    {
+      sender: 'SmartLocal Support',
+      message: 'Hello! Ask us anything about bookings or services.',
+      timestamp: new Date().toISOString(),
+    },
+  ];
+}
+
+function Chat({
+  roomId = 'smartlocal-support',
+  bookings = [],
+  provider = null,
+  title = 'Support Chat',
+  subtitle = 'Live Chat',
+}) {
   const bottomRef = useRef(null);
   const storedUser = useMemo(() => {
     const value = localStorage.getItem('smartlocal_user');
     return value ? JSON.parse(value) : null;
   }, []);
   const senderName = storedUser?.name || 'Guest User';
-  const [messages, setMessages] = useState([
-    {
-      sender: 'SmartLocal Support',
-      message: 'Hello! Ask us anything about bookings or services.',
-      timestamp: new Date().toISOString(),
-    },
-  ]);
+  const [messages, setMessages] = useState(() => createInitialMessages(provider));
   const [draft, setDraft] = useState('');
 
   useEffect(() => {
+    setMessages(createInitialMessages(provider));
+  }, [provider]);
+
+  useEffect(() => {
+    if (provider) {
+      return undefined;
+    }
+
     socket.emit('joinRoom', roomId);
 
     const handleReceiveMessage = (payload) => {
@@ -91,7 +120,7 @@ function Chat({ roomId = 'smartlocal-support', bookings = [] }) {
     return () => {
       socket.off('receiveMessage', handleReceiveMessage);
     };
-  }, [roomId]);
+  }, [provider, roomId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
@@ -108,18 +137,35 @@ function Chat({ roomId = 'smartlocal-support', bookings = [] }) {
         return;
       }
 
-      socket.emit('sendMessage', {
-        roomId,
-        sender: senderName,
-        message: draft.trim(),
-      });
+      const nextMessage = draft.trim();
+
+      setMessages((currentMessages) => [
+        ...currentMessages,
+        {
+          sender: senderName,
+          message: nextMessage,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+
+      if (!provider) {
+        socket.emit('sendMessage', {
+          roomId,
+          sender: senderName,
+          message: nextMessage,
+        });
+      }
 
       window.setTimeout(() => {
+        const responseMessage = provider
+          ? getProviderResponse(nextMessage, provider)
+          : getSupportResponse(nextMessage, bookings);
+
         setMessages((currentMessages) => [
           ...currentMessages,
           {
-            sender: 'SmartLocal Support',
-            message: getBotResponse(draft.trim(), bookings),
+            sender: provider?.name || 'SmartLocal Support',
+            message: responseMessage,
             timestamp: new Date().toISOString(),
           },
         ]);
@@ -127,15 +173,15 @@ function Chat({ roomId = 'smartlocal-support', bookings = [] }) {
 
       setDraft('');
     },
-    [bookings, draft, roomId, senderName]
+    [bookings, draft, provider, roomId, senderName]
   );
 
   return (
     <section className="chat-card">
       <div className="chat-header">
         <div>
-          <p className="eyebrow">Live Chat</p>
-          <h3>Support Chat</h3>
+          <p className="eyebrow">{subtitle}</p>
+          <h3>{title}</h3>
         </div>
         <span className="chat-status-pill">Online now</span>
       </div>
@@ -168,7 +214,11 @@ function Chat({ roomId = 'smartlocal-support', bookings = [] }) {
           type="text"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Ask about bookings, prices, or services"
+          placeholder={
+            provider
+              ? `Message ${provider.name} about price, time, or availability`
+              : 'Ask about bookings, prices, or services'
+          }
         />
         <button type="submit" className="btn btn-primary">
           Send

@@ -39,11 +39,19 @@ export const providersApi = {
     api.get('/providers/nearby', {
       params: { lat, lng, maxDistance },
     }),
+  getSlots: (providerId, date) =>
+    api.get(`/providers/${providerId}/slots`, {
+      params: { date },
+    }),
+  rate: (providerId, payload) => api.post(`/providers/${providerId}/rate`, payload),
 };
 
 export const bookingsApi = {
   create: (payload) => api.post('/bookings', payload),
   getUserHistory: () => api.get('/bookings/user'),
+  cancel: (bookingId) => api.patch(`/bookings/${bookingId}/cancel`),
+  complete: (bookingId) => api.patch(`/bookings/${bookingId}/complete`),
+  getInvoice: (bookingId) => api.get(`/bookings/${bookingId}/invoice`),
 };
 
 export const adminApi = {

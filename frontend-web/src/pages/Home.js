@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ProviderCard from '../components/ProviderCard';
+import BookingModal from '../components/BookingModal';
+import Chat from '../components/Chat';
 import MapView from '../components/MapView';
 import PaymentModal from '../components/PaymentModal';
-import Chat from '../components/Chat';
+import ProviderCard from '../components/ProviderCard';
 import { bookingsApi, providersApi } from '../services/api';
 import { calculateDistanceInKm } from '../utils/distance';
 import { recommendProviders } from '../utils/recommendation';
@@ -15,196 +16,92 @@ const DEFAULT_LOCATION = {
 
 const MAX_DISTANCE_KM = 15;
 const LOCAL_BOOKINGS_KEY = 'smartlocal_local_bookings';
+const LOCAL_PROVIDER_OVERRIDES_KEY = 'smartlocal_provider_overrides';
 
-const formatPriceInr = (value) => `\u20B9${value}`;
+const formatPrice = (value) => `Rs. ${value}`;
 
 const CATEGORY_CONFIG = [
-  { id: 'all', label: 'All Services', icon: '\uD83C\uDFE0', keywords: [] },
-  {
-    id: 'electrician',
-    label: 'Electrician',
-    icon: '\u26A1',
-    keywords: ['electrician', 'electrical'],
-  },
-  { id: 'plumber', label: 'Plumber', icon: '\uD83D\uDEBF', keywords: ['plumber'] },
-  {
-    id: 'cleaning',
-    label: 'Cleaning',
-    icon: '\uD83E\uDDF9',
-    keywords: ['cleaning', 'cleaner', 'house help'],
-  },
-  {
-    id: 'repair',
-    label: 'Repair',
-    icon: '\uD83D\uDD27',
-    keywords: ['repair', 'carpenter'],
-  },
-  {
-    id: 'ac-service',
-    label: 'AC Service',
-    icon: '\u2744\uFE0F',
-    keywords: ['technician', 'ac'],
-  },
+  { id: 'all', label: 'All Services', icon: 'ALL', keywords: [] },
+  { id: 'electrician', label: 'Electrician', icon: 'EL', keywords: ['electrician', 'electrical'] },
+  { id: 'plumber', label: 'Plumber', icon: 'PL', keywords: ['plumber'] },
+  { id: 'cleaning', label: 'Cleaning', icon: 'CL', keywords: ['cleaning', 'cleaner', 'house help'] },
+  { id: 'repair', label: 'Repair', icon: 'RP', keywords: ['repair', 'carpenter'] },
+  { id: 'ac-service', label: 'AC Service', icon: 'AC', keywords: ['technician', 'ac'] },
 ];
+
+const DEFAULT_AVAILABILITY = {
+  monday: ['9:00-11:00', '2:00-4:00', '5:00-7:00'],
+  tuesday: ['10:00-12:00', '3:00-5:00'],
+  wednesday: ['9:00-11:00'],
+  thursday: ['1:00-3:00'],
+  friday: ['11:00-1:00'],
+  saturday: ['10:00-2:00'],
+  sunday: [],
+};
+
+const DAY_KEYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 const DEMO_PROVIDERS = [
   {
     id: 'demo-ravi-electrician',
     name: 'Ravi Electrician',
     service: 'Electrician',
-    price: 300,
-    rating: 4.5,
+    pricePerHour: 300,
+    averageRating: 4.5,
     location: { lat: 13.0827, lng: 80.2707 },
     description: 'Trusted home wiring, switchboard, and fan repair specialist.',
     experienceLabel: '6 yrs experience',
     responseTime: 'Responds in 20 mins',
-    availability: 'Available today',
+    availability: DEFAULT_AVAILABILITY,
     imageLabel: 'RE',
   },
   {
     id: 'demo-suresh-plumber',
     name: 'Suresh Plumber',
     service: 'Plumber',
-    price: 250,
-    rating: 4.2,
+    pricePerHour: 250,
+    averageRating: 4.2,
     location: { lat: 13.05, lng: 80.25 },
     description: 'Quick pipe leak fixes, bathroom fittings, and water line repairs.',
     experienceLabel: '5 yrs experience',
     responseTime: 'Responds in 30 mins',
-    availability: 'Available today',
+    availability: DEFAULT_AVAILABILITY,
     imageLabel: 'SP',
   },
   {
     id: 'demo-amit-ac-repair',
     name: 'Amit AC Repair',
     service: 'Technician',
-    price: 500,
-    rating: 4.8,
+    pricePerHour: 500,
+    averageRating: 4.8,
     location: { lat: 13.1, lng: 80.3 },
     description: 'AC cooling issues, servicing, and appliance diagnostics.',
     experienceLabel: '8 yrs experience',
     responseTime: 'Responds in 15 mins',
-    availability: 'Available in 1 hour',
+    availability: DEFAULT_AVAILABILITY,
     imageLabel: 'AA',
   },
-  {
-    id: 'demo-raj-cleaner',
-    name: 'Raj Cleaner',
-    service: 'Cleaning',
-    price: 220,
-    rating: 4.4,
-    location: { lat: 13.07, lng: 80.24 },
-    description: 'Deep cleaning for kitchens, living rooms, and small apartments.',
-    experienceLabel: '4 yrs experience',
-    responseTime: 'Responds in 25 mins',
-    availability: 'Available today',
-    imageLabel: 'RC',
-  },
-  {
-    id: 'demo-deepak-ac-repair',
-    name: 'Deepak AC Repair',
-    service: 'Technician',
-    price: 450,
-    rating: 4.6,
-    location: { lat: 13.11, lng: 80.26 },
-    description: 'AC gas refill, filter cleaning, and cooling optimization.',
-    experienceLabel: '7 yrs experience',
-    responseTime: 'Responds in 18 mins',
-    availability: 'Available this evening',
-    imageLabel: 'DA',
-  },
-  {
-    id: 'demo-mohan-carpenter',
-    name: 'Mohan Carpenter',
-    service: 'Repair',
-    price: 380,
-    rating: 4.7,
-    location: { lat: 13.04, lng: 80.28 },
-    description: 'Furniture repair, shelf fitting, and wooden fixture adjustments.',
-    experienceLabel: '9 yrs experience',
-    responseTime: 'Responds in 35 mins',
-    availability: 'Available tomorrow morning',
-    imageLabel: 'MC',
-  },
-  {
-    id: 'demo-sunita-house-help',
-    name: 'Sunita House Help',
-    service: 'Cleaning',
-    price: 200,
-    rating: 4.3,
-    location: { lat: 13.09, lng: 80.22 },
-    description: 'Regular home cleaning, dusting, and kitchen upkeep support.',
-    experienceLabel: '5 yrs experience',
-    responseTime: 'Responds in 40 mins',
-    availability: 'Available today',
-    imageLabel: 'SH',
-  },
-  {
-    id: 'demo-arjun-electrician',
-    name: 'Arjun Electrician',
-    service: 'Electrical',
-    price: 320,
-    rating: 4.7,
-    location: { lat: 13.13, lng: 80.31 },
-    description: 'Lighting setup, inverter wiring, and minor electrical repairs.',
-    experienceLabel: '7 yrs experience',
-    responseTime: 'Responds in 22 mins',
-    availability: 'Available in 2 hours',
-    imageLabel: 'AE',
-  },
-  {
-    id: 'demo-kiran-plumber',
-    name: 'Kiran Plumber',
-    service: 'Plumber',
-    price: 260,
-    rating: 4.1,
-    location: { lat: 13.06, lng: 80.29 },
-    description: 'Tap replacement, wash basin work, and pipeline maintenance.',
-    experienceLabel: '4 yrs experience',
-    responseTime: 'Responds in 28 mins',
-    availability: 'Available today',
-    imageLabel: 'KP',
-  },
-  {
-    id: 'demo-priya-clean-care',
-    name: 'Priya Clean Care',
-    service: 'Cleaning',
-    price: 240,
-    rating: 4.6,
-    location: { lat: 13.03, lng: 80.27 },
-    description: 'Move-in cleaning, bedroom refresh, and bathroom sanitization.',
-    experienceLabel: '6 yrs experience',
-    responseTime: 'Responds in 24 mins',
-    availability: 'Available this afternoon',
-    imageLabel: 'PC',
-  },
-  {
-    id: 'demo-vikram-repair',
-    name: 'Vikram Repair Works',
-    service: 'Repair',
-    price: 410,
-    rating: 4.5,
-    location: { lat: 13.12, lng: 80.23 },
-    description: 'Curtain rods, wall fixtures, and small home repair jobs.',
-    experienceLabel: '8 yrs experience',
-    responseTime: 'Responds in 26 mins',
-    availability: 'Available tomorrow morning',
-    imageLabel: 'VR',
-  },
-  {
-    id: 'demo-neha-home-services',
-    name: 'Neha Home Services',
-    service: 'House Help',
-    price: 230,
-    rating: 4.4,
-    location: { lat: 13.08, lng: 80.32 },
-    description: 'Daily help for tidying, organization, and light cleaning tasks.',
-    experienceLabel: '5 yrs experience',
-    responseTime: 'Responds in 32 mins',
-    availability: 'Available today',
-    imageLabel: 'NH',
-  },
 ];
+
+function readLocalBookings() {
+  const value = localStorage.getItem(LOCAL_BOOKINGS_KEY);
+  return value ? JSON.parse(value) : [];
+}
+
+function writeLocalBookings(bookings) {
+  localStorage.setItem(LOCAL_BOOKINGS_KEY, JSON.stringify(bookings));
+}
+
+function readProviderOverrides() {
+  const value = localStorage.getItem(LOCAL_PROVIDER_OVERRIDES_KEY);
+  return value ? JSON.parse(value) : {};
+}
+
+function writeProviderOverride(provider) {
+  const currentOverrides = readProviderOverrides();
+  currentOverrides[provider.id || provider._id] = provider;
+  localStorage.setItem(LOCAL_PROVIDER_OVERRIDES_KEY, JSON.stringify(currentOverrides));
+}
 
 function getCategoryMeta(serviceType) {
   const normalizedValue = serviceType.toLowerCase();
@@ -214,12 +111,27 @@ function getCategoryMeta(serviceType) {
       category.keywords.some((keyword) => normalizedValue.includes(keyword))
   );
 
-  return matchingCategory || { id: 'all', label: 'General Service', icon: '\uD83C\uDFE0' };
+  return matchingCategory || { id: 'all', label: 'General Service', icon: 'ALL' };
 }
 
-function readLocalBookings() {
-  const value = localStorage.getItem(LOCAL_BOOKINGS_KEY);
-  return value ? JSON.parse(value) : [];
+function getDayKey(dateText) {
+  if (!dateText) {
+    return '';
+  }
+
+  const dateValue = new Date(dateText);
+  if (Number.isNaN(dateValue.getTime())) {
+    return '';
+  }
+
+  return DAY_KEYS[dateValue.getDay()];
+}
+
+function getActiveProviderIds(bookings) {
+  return bookings
+    .filter((booking) => ['pending', 'accepted', 'confirmed'].includes(booking.status))
+    .map((booking) => booking.providerId?._id || booking.providerId?.id || booking.providerId)
+    .filter(Boolean);
 }
 
 function Home() {
@@ -241,17 +153,25 @@ function Home() {
   const [bookedProviderIds, setBookedProviderIds] = useState([]);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [providerChatOpen, setProviderChatOpen] = useState(false);
   const [activeProvider, setActiveProvider] = useState(null);
+  const [providerOverrides, setProviderOverrides] = useState(() => readProviderOverrides());
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState('');
+  const [selectedDateLabel, setSelectedDateLabel] = useState('');
   const [bookingForm, setBookingForm] = useState({
     service: '',
     date: '',
-    time: '',
+    selectedSlot: '',
+    startTime: '',
+    durationHours: 1,
     address: '',
   });
 
   useEffect(() => {
     if (!navigator.geolocation) {
-      setLocationError('Location access unavailable. Using Chennai as the default location.');
+      setLocationError('Location access unavailable. Using Chennai as default.');
       setLocationLoading(false);
       return;
     }
@@ -270,7 +190,7 @@ function Home() {
       () => {
         setUserLocation(DEFAULT_LOCATION);
         setMapCenter(DEFAULT_LOCATION);
-        setLocationError('Location permission denied. Using Chennai as the default location.');
+        setLocationError('Location permission denied. Using Chennai as default.');
         setLocationLoading(false);
       },
       {
@@ -291,7 +211,6 @@ function Home() {
       try {
         setProvidersLoading(true);
         setProvidersError('');
-
         const response = await providersApi.getAll();
 
         if (mounted) {
@@ -330,11 +249,15 @@ function Home() {
         const response = await bookingsApi.getUserHistory();
 
         if (mounted) {
-          setBookingHistory([...readLocalBookings(), ...response.data]);
+          const nextHistory = [...readLocalBookings(), ...response.data];
+          setBookingHistory(nextHistory);
+          setBookedProviderIds(getActiveProviderIds(nextHistory));
         }
       } catch (_requestError) {
         if (mounted) {
-          setBookingHistory(readLocalBookings());
+          const localHistory = readLocalBookings();
+          setBookingHistory(localHistory);
+          setBookedProviderIds(getActiveProviderIds(localHistory));
         }
       }
     };
@@ -346,6 +269,58 @@ function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const handleBookingUpdated = (event) => {
+      const updatedBooking = event.detail;
+      if (!updatedBooking) {
+        return;
+      }
+
+      setBookingHistory((currentHistory) => {
+        const nextHistory = currentHistory.map((booking) =>
+          booking._id === updatedBooking._id ? { ...booking, ...updatedBooking } : booking
+        );
+        setBookedProviderIds(getActiveProviderIds(nextHistory));
+        return nextHistory;
+      });
+    };
+
+    window.addEventListener('smartlocal:booking-updated', handleBookingUpdated);
+    return () => window.removeEventListener('smartlocal:booking-updated', handleBookingUpdated);
+  }, []);
+
+  useEffect(() => {
+    const handleProviderUpdated = (event) => {
+      const updatedProvider = event.detail;
+      if (!updatedProvider) {
+        return;
+      }
+
+      const normalizedProvider = {
+        ...updatedProvider,
+        id: updatedProvider.id || updatedProvider._id,
+      };
+
+      writeProviderOverride(normalizedProvider);
+      setProviderOverrides(readProviderOverrides());
+      setProviders((currentProviders) =>
+        currentProviders.map((provider) =>
+          (provider._id || provider.id) === normalizedProvider.id
+            ? { ...provider, ...normalizedProvider }
+            : provider
+        )
+      );
+      setActiveProvider((currentProvider) =>
+        currentProvider && (currentProvider._id || currentProvider.id) === normalizedProvider.id
+          ? { ...currentProvider, ...normalizedProvider }
+          : currentProvider
+      );
+    };
+
+    window.addEventListener('smartlocal:provider-updated', handleProviderUpdated);
+    return () => window.removeEventListener('smartlocal:provider-updated', handleProviderUpdated);
+  }, []);
+
   const combinedProviders = useMemo(() => {
     const normalizedApiProviders = providers.map((provider) => ({
       ...provider,
@@ -354,8 +329,14 @@ function Home() {
     const apiProviderIds = new Set(normalizedApiProviders.map((provider) => provider.id));
     const demoProviders = DEMO_PROVIDERS.filter((provider) => !apiProviderIds.has(provider.id));
 
-    return [...normalizedApiProviders, ...demoProviders];
-  }, [providers]);
+    return [...normalizedApiProviders, ...demoProviders].map((provider) => {
+      const providerId = provider._id || provider.id;
+      return {
+        ...provider,
+        ...(providerOverrides[providerId] || {}),
+      };
+    });
+  }, [providerOverrides, providers]);
 
   const processedProviders = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -365,6 +346,8 @@ function Home() {
         const serviceType = provider.serviceType || provider.service;
         const categoryMeta = getCategoryMeta(serviceType);
         const distance = calculateDistanceInKm(userLocation, provider.location);
+        const hourlyRate = Number(provider.pricePerHour || provider.price || 0);
+        const ratingValue = Number(provider.averageRating || provider.rating || 0);
 
         return {
           ...provider,
@@ -372,21 +355,20 @@ function Home() {
           serviceType,
           categoryId: categoryMeta.id,
           categoryIcon: categoryMeta.icon,
-          priceValue: Number(provider.price) || 0,
-          priceLabel:
-            typeof provider.price === 'number'
-              ? formatPriceInr(provider.price)
-              : provider.price,
+          priceValue: hourlyRate,
+          pricePerHour: hourlyRate,
+          priceLabel: formatPrice(hourlyRate),
+          hourlyPriceLabel: formatPrice(hourlyRate),
           area: provider.area || provider.description || 'Nearby service area',
           distance,
           distanceText: `${distance.toFixed(1)} km`,
           experienceLabel: provider.experienceLabel || 'Verified local pro',
           responseTime: provider.responseTime || 'Responds today',
-          availability: provider.availability || 'Available today',
+          availability: provider.availability || DEFAULT_AVAILABILITY,
           imageLabel: provider.imageLabel || provider.name.slice(0, 2).toUpperCase(),
-          isBooked:
-            provider.isBooked || bookedProviderIds.includes(provider._id || provider.id),
-          isTopRated: Number(provider.rating) >= 4.7,
+          isBooked: bookedProviderIds.includes(provider._id || provider.id),
+          isTopRated: ratingValue >= 4.7,
+          ratingValue: Number(ratingValue.toFixed(1)),
         };
       })
       .sort((firstProvider, secondProvider) => {
@@ -394,12 +376,10 @@ function Home() {
           return firstProvider.distance - secondProvider.distance;
         }
 
-        return secondProvider.rating - firstProvider.rating;
+        return secondProvider.ratingValue - firstProvider.ratingValue;
       });
 
-    const nearbyProviders = enrichedProviders.filter(
-      (provider) => provider.distance <= MAX_DISTANCE_KM
-    );
+    const nearbyProviders = enrichedProviders.filter((provider) => provider.distance <= MAX_DISTANCE_KM);
     let providerPool = nearbyProviders.length > 0 ? nearbyProviders : enrichedProviders;
 
     if (activeCategory !== 'all') {
@@ -423,14 +403,13 @@ function Home() {
 
   const recommendedProviders = useMemo(() => {
     const lastBookedService = bookingHistory[0]?.service || '';
-
-    return recommendProviders(
-      {
-        lastBookedService,
-      },
-      processedProviders
-    );
+    return recommendProviders({ lastBookedService }, processedProviders);
   }, [bookingHistory, processedProviders]);
+
+  const selectedProvider = useMemo(
+    () => processedProviders.find((provider) => provider.id === selectedProviderId) || null,
+    [processedProviders, selectedProviderId]
+  );
 
   useEffect(() => {
     if (!processedProviders.length) {
@@ -438,37 +417,121 @@ function Home() {
       return;
     }
 
-    const selectedProviderStillVisible = processedProviders.some(
-      (provider) => provider.id === selectedProviderId
-    );
-
-    if (!selectedProviderStillVisible) {
+    const selectedVisible = processedProviders.some((provider) => provider.id === selectedProviderId);
+    if (!selectedVisible) {
       setSelectedProviderId(processedProviders[0].id);
       setMapCenter(processedProviders[0].location);
     }
   }, [processedProviders, selectedProviderId]);
 
-  const selectedProvider =
-    processedProviders.find((provider) => provider.id === selectedProviderId) || null;
+  const currentBookingPayload = useMemo(() => {
+    if (!activeProvider) {
+      return null;
+    }
+
+    const hourlyRate = Number(activeProvider.pricePerHour || activeProvider.price || 0);
+    const durationHours = Number(bookingForm.durationHours || 1);
+    return {
+      service: bookingForm.service,
+      date: bookingForm.date,
+      startTime: bookingForm.startTime,
+      selectedSlot: bookingForm.selectedSlot,
+      durationHours,
+      address: bookingForm.address,
+      totalPrice: hourlyRate * durationHours,
+    };
+  }, [activeProvider, bookingForm]);
+
+  const refreshSlotsForDate = useCallback(
+    async (provider, dateText) => {
+      if (!provider || !dateText) {
+        setAvailableSlots([]);
+        setSlotsError('');
+        setSelectedDateLabel('');
+        return;
+      }
+
+      const dayKey = getDayKey(dateText);
+      const dateLabel = new Date(dateText).toLocaleDateString([], {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+      });
+      setSelectedDateLabel(dateLabel);
+      setSlotsLoading(true);
+      setSlotsError('');
+
+      try {
+        if (String(provider.id).startsWith('demo-')) {
+          const allSlots = provider.availability?.[dayKey] || [];
+          const unavailableSlots = bookingHistory
+            .filter((booking) => {
+              const bookingDate = new Date(booking.date).toISOString().slice(0, 10);
+              return (
+                (booking.providerId?.id || booking.providerId?._id || booking.providerId) === provider.id &&
+                bookingDate === dateText &&
+                booking.status !== 'cancelled'
+              );
+            })
+            .map((booking) => booking.selectedSlot);
+
+          setAvailableSlots(allSlots.filter((slot) => !unavailableSlots.includes(slot)));
+        } else {
+          const response = await providersApi.getSlots(provider.id, dateText);
+          setAvailableSlots(response.data.availableSlots || []);
+        }
+      } catch (requestError) {
+        setSlotsError(requestError.response?.data?.message || 'Unable to load slots.');
+        setAvailableSlots([]);
+      } finally {
+        setSlotsLoading(false);
+      }
+    },
+    [bookingHistory]
+  );
 
   const handleProviderSelect = useCallback((provider) => {
     setSelectedProviderId(provider.id);
     setMapCenter(provider.location);
   }, []);
 
-  const handleBookingInputChange = useCallback((event) => {
-    const { name, value } = event.target;
+  const handleBookingInputChange = useCallback(
+    async (event) => {
+      const { name, value } = event.target;
 
+      setBookingForm((currentForm) => {
+        const nextForm = {
+          ...currentForm,
+          [name]: name === 'durationHours' ? Number(value) : value,
+        };
+
+        if (name === 'date') {
+          nextForm.selectedSlot = '';
+          nextForm.startTime = '';
+        }
+
+        return nextForm;
+      });
+
+      if (name === 'date' && activeProvider) {
+        await refreshSlotsForDate(activeProvider, value);
+      }
+    },
+    [activeProvider, refreshSlotsForDate]
+  );
+
+  const handleSlotSelect = useCallback((slot) => {
+    const startTime = slot.split('-')[0].trim();
     setBookingForm((currentForm) => ({
       ...currentForm,
-      [name]: value,
+      selectedSlot: slot,
+      startTime,
     }));
   }, []);
 
   const handleBookClick = useCallback(
-    (provider) => {
+    async (provider) => {
       const token = localStorage.getItem('smartlocal_token');
-
       if (!token) {
         navigate('/login');
         return;
@@ -478,9 +541,14 @@ function Home() {
       setBookingForm({
         service: provider.serviceType,
         date: '',
-        time: '',
+        selectedSlot: '',
+        startTime: '',
+        durationHours: 1,
         address: '',
       });
+      setAvailableSlots([]);
+      setSlotsError('');
+      setSelectedDateLabel('');
       setBookingError('');
       setBookingMessage('');
       setBookingModalOpen(true);
@@ -488,14 +556,26 @@ function Home() {
     [navigate]
   );
 
-  const handleBookingSubmit = useCallback((event) => {
-    event.preventDefault();
-    setBookingModalOpen(false);
-    setPaymentModalOpen(true);
+  const handleProviderChatOpen = useCallback((provider) => {
+    setActiveProvider(provider);
+    setProviderChatOpen(true);
   }, []);
 
+  const handleBookingSubmit = useCallback(
+    (event) => {
+      event.preventDefault();
+      if (!activeProvider || !bookingForm.selectedSlot) {
+        return;
+      }
+
+      setBookingModalOpen(false);
+      setPaymentModalOpen(true);
+    },
+    [activeProvider, bookingForm.selectedSlot]
+  );
+
   const handlePaymentSuccess = useCallback(async () => {
-    if (!activeProvider) {
+    if (!activeProvider || !currentBookingPayload) {
       return;
     }
 
@@ -503,64 +583,79 @@ function Home() {
       setBookingLoadingId(activeProvider.id);
       setBookingError('');
       setBookingMessage('');
-
       let createdBooking;
 
       if (String(activeProvider.id).startsWith('demo-')) {
+        const hasDuplicate = bookingHistory.some((booking) => {
+          const bookingDate = new Date(booking.date).toISOString().slice(0, 10);
+          return (
+            (booking.providerId?.id || booking.providerId?._id || booking.providerId) === activeProvider.id &&
+            bookingDate === currentBookingPayload.date &&
+            booking.selectedSlot === currentBookingPayload.selectedSlot &&
+            booking.status !== 'cancelled'
+          );
+        });
+
+        if (hasDuplicate) {
+          setBookingError('Selected slot is already booked.');
+          return;
+        }
+
         createdBooking = {
           _id: `local-${Date.now()}`,
           providerId: {
+            id: activeProvider.id,
             name: activeProvider.name,
-            price: activeProvider.priceValue,
+            service: activeProvider.serviceType,
+            pricePerHour: activeProvider.pricePerHour,
+            averageRating: activeProvider.ratingValue,
           },
-          service: bookingForm.service,
-          date: bookingForm.date,
-          time: bookingForm.time,
-          address: bookingForm.address,
-          price: activeProvider.priceValue,
+          service: currentBookingPayload.service,
+          date: currentBookingPayload.date,
+          startTime: currentBookingPayload.startTime,
+          time: currentBookingPayload.startTime,
+          selectedSlot: currentBookingPayload.selectedSlot,
+          durationHours: currentBookingPayload.durationHours,
+          address: currentBookingPayload.address,
+          totalPrice: currentBookingPayload.totalPrice,
+          price: currentBookingPayload.totalPrice,
           status: 'confirmed',
           paymentStatus: 'paid',
+          invoiceGenerated: false,
+          invoiceId: '',
         };
 
-        localStorage.setItem(
-          LOCAL_BOOKINGS_KEY,
-          JSON.stringify([createdBooking, ...readLocalBookings()])
-        );
+        writeLocalBookings([createdBooking, ...readLocalBookings()]);
       } else {
         const response = await bookingsApi.create({
           providerId: activeProvider.id,
-          service: bookingForm.service,
-          date: bookingForm.date,
-          time: bookingForm.time,
-          address: bookingForm.address,
+          service: currentBookingPayload.service,
+          date: currentBookingPayload.date,
+          startTime: currentBookingPayload.startTime,
+          selectedSlot: currentBookingPayload.selectedSlot,
+          durationHours: currentBookingPayload.durationHours,
+          address: currentBookingPayload.address,
         });
-
         createdBooking = response.data.booking;
       }
 
-      setProviders((currentProviders) =>
-        currentProviders.map((currentProvider) =>
-          (currentProvider._id || currentProvider.id) === activeProvider.id
-            ? { ...currentProvider, isBooked: true }
-            : currentProvider
-        )
-      );
       setBookedProviderIds((currentIds) =>
         currentIds.includes(activeProvider.id) ? currentIds : [activeProvider.id, ...currentIds]
       );
       setBookingHistory((currentHistory) => [createdBooking, ...currentHistory]);
+      setAvailableSlots((currentSlots) =>
+        currentSlots.filter((slot) => slot !== currentBookingPayload.selectedSlot)
+      );
       setPaymentModalOpen(false);
       setActiveProvider(null);
-      setBookingMessage('Payment successful');
+      setBookingMessage('Booking created successfully');
     } catch (requestError) {
-      setBookingError(
-        requestError.response?.data?.message || 'Unable to create booking right now.'
-      );
+      setBookingError(requestError.response?.data?.message || 'Unable to create booking right now.');
       setPaymentModalOpen(false);
     } finally {
       setBookingLoadingId('');
     }
-  }, [activeProvider, bookingForm]);
+  }, [activeProvider, bookingHistory, currentBookingPayload]);
 
   const handleExploreServices = () => {
     const providersSection = document.getElementById('providers-section');
@@ -575,8 +670,8 @@ function Home() {
             <p className="eyebrow">Find trusted local help</p>
             <h1>Find Trusted Local Services Instantly</h1>
             <p className="hero-text">
-              Book electricians, plumbers, cleaners & more in seconds with verified
-              professionals, instant availability, and transparent pricing.
+              Book electricians, plumbers, cleaners and home experts in seconds with
+              verified professionals, slot-based booking, and transparent hourly pricing.
             </p>
 
             <div className="hero-search-bar">
@@ -589,37 +684,14 @@ function Home() {
                   onChange={(event) => setSearchQuery(event.target.value)}
                 />
               </div>
-              <button
-                type="button"
-                className="btn btn-primary hero-cta"
-                onClick={handleExploreServices}
-              >
+              <button type="button" className="btn btn-primary hero-cta" onClick={handleExploreServices}>
                 Explore Services
               </button>
             </div>
 
             <div className="hero-meta-row">
-              <span className="hero-location-pill">
-                \uD83D\uDCCD You are in Chennai
-              </span>
-              <span className="hero-location-pill">
-                {processedProviders.length} services nearby
-              </span>
-            </div>
-
-            <div className="hero-trust-bar">
-              <div className="hero-trust-item">
-                <strong>{combinedProviders.length}+</strong>
-                <span>Verified professionals</span>
-              </div>
-              <div className="hero-trust-item">
-                <strong>15 min</strong>
-                <span>Average response window</span>
-              </div>
-              <div className="hero-trust-item">
-                <strong>4.8/5</strong>
-                <span>Customer satisfaction</span>
-              </div>
+              <span className="hero-location-pill">You are in Chennai</span>
+              <span className="hero-location-pill">{processedProviders.length} services nearby</span>
             </div>
           </div>
 
@@ -627,24 +699,20 @@ function Home() {
             <div className="hero-showcase-card">
               <span className="hero-showcase-label">Top rated today</span>
               <strong>{topRatedProviders[0]?.name || 'Amit AC Repair'}</strong>
-              <p>{topRatedProviders[0]?.serviceType || 'Technician'} • {topRatedProviders[0]?.priceLabel || '₹500'}</p>
+              <p>
+                {topRatedProviders[0]?.serviceType || 'Technician'} -{' '}
+                {topRatedProviders[0]?.hourlyPriceLabel || 'Rs. 500'}/hour
+              </p>
             </div>
             <div className="hero-showcase-grid">
               <div className="hero-mini-card">
                 <span>Availability</span>
-                <strong>Same-day bookings</strong>
+                <strong>Time-slot booking</strong>
               </div>
               <div className="hero-mini-card">
                 <span>Coverage</span>
                 <strong>Across Chennai</strong>
               </div>
-            </div>
-            <div className="hero-insight-card">
-              <span className="hero-showcase-label">Why users choose SmartLocal</span>
-              <p>
-                Live map discovery, fast booking flow, clear pricing, and support chat
-                in one polished experience.
-              </p>
             </div>
           </div>
         </section>
@@ -659,11 +727,7 @@ function Home() {
             <button
               key={category.id}
               type="button"
-              className={
-                activeCategory === category.id
-                  ? 'category-card category-card-active'
-                  : 'category-card'
-              }
+              className={activeCategory === category.id ? 'category-card category-card-active' : 'category-card'}
               onClick={() => setActiveCategory(category.id)}
             >
               <span className="category-icon">{category.icon}</span>
@@ -689,30 +753,13 @@ function Home() {
                 {provider.categoryIcon} {provider.serviceType}
               </span>
               <strong>{provider.name}</strong>
-              <span>{provider.priceLabel}</span>
+              <span>{provider.hourlyPriceLabel}/hour</span>
               <span>{provider.distanceText} away</span>
             </button>
           ))}
         </div>
 
         <div className="section-header">
-          <h2>Top-rated providers</h2>
-          <p>Highly rated professionals trusted by local households.</p>
-        </div>
-
-        <div className="top-rated-strip">
-          {topRatedProviders.map((provider) => (
-            <div key={`top-rated-${provider.id}`} className="top-rated-card">
-              <div className="provider-avatar provider-avatar-small">{provider.imageLabel}</div>
-              <div>
-                <strong>{provider.name}</strong>
-                <p>{provider.serviceType} • {provider.priceLabel}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div id="providers-section" className="section-header">
           <h2>Nearby Providers</h2>
           <p>Explore professionals near you, compare options, and book instantly.</p>
         </div>
@@ -742,14 +789,13 @@ function Home() {
                       onSelect={handleProviderSelect}
                       isSelected={provider.id === selectedProviderId}
                       onBook={handleBookClick}
+                      onChat={handleProviderChatOpen}
                       bookingLoading={bookingLoadingId === provider.id}
                     />
                   ))}
                 </div>
               ) : (
-                <div className="status-card empty-state">
-                  No providers found for your search or selected category.
-                </div>
+                <div className="status-card empty-state">No providers found for current filters.</div>
               )}
             </div>
 
@@ -767,89 +813,34 @@ function Home() {
         ) : null}
       </div>
 
-      {bookingModalOpen && activeProvider ? (
-        <div className="modal-overlay" onClick={() => setBookingModalOpen(false)}>
-          <div
-            className="booking-modal modal-animated"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="booking-modal-header">
-              <div>
-                <p className="eyebrow">Complete Booking</p>
-                <h2>{activeProvider.name}</h2>
-              </div>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={() => setBookingModalOpen(false)}
-              >
-                x
-              </button>
-            </div>
-
-            <form className="booking-form" onSubmit={handleBookingSubmit}>
-              <label htmlFor="service">Service</label>
-              <input
-                id="service"
-                name="service"
-                value={bookingForm.service}
-                onChange={handleBookingInputChange}
-                required
-              />
-
-              <div className="booking-form-grid">
-                <div>
-                  <label htmlFor="date">Date</label>
-                  <input
-                    id="date"
-                    name="date"
-                    type="date"
-                    value={bookingForm.date}
-                    onChange={handleBookingInputChange}
-                    required
-                  />
-                </div>
-                <div>
-                  <label htmlFor="time">Time</label>
-                  <input
-                    id="time"
-                    name="time"
-                    type="time"
-                    value={bookingForm.time}
-                    onChange={handleBookingInputChange}
-                    required
-                  />
-                </div>
-              </div>
-
-              <label htmlFor="address">Address</label>
-              <textarea
-                id="address"
-                name="address"
-                rows="4"
-                value={bookingForm.address}
-                onChange={handleBookingInputChange}
-                placeholder="Enter full service address"
-                required
-              />
-
-              <div className="booking-modal-footer">
-                <div className="booking-price-chip">{activeProvider.priceLabel}</div>
-                <button type="submit" className="btn btn-primary">
-                  Proceed to Payment
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      <BookingModal
+        isOpen={bookingModalOpen}
+        provider={activeProvider}
+        formData={bookingForm}
+        availableSlots={availableSlots}
+        selectedDateLabel={selectedDateLabel}
+        slotsLoading={slotsLoading}
+        slotsError={slotsError}
+        onChange={handleBookingInputChange}
+        onSlotSelect={handleSlotSelect}
+        onClose={() => setBookingModalOpen(false)}
+        onSubmit={handleBookingSubmit}
+      />
 
       <PaymentModal
         isOpen={paymentModalOpen}
-        amount={activeProvider?.priceLabel || formatPriceInr(0)}
+        amount={formatPrice(currentBookingPayload?.totalPrice || 0)}
         onClose={() => setPaymentModalOpen(false)}
         onSuccess={handlePaymentSuccess}
       />
+
+      {providerChatOpen && activeProvider ? (
+        <div className="modal-overlay" onClick={() => setProviderChatOpen(false)}>
+          <div className="provider-chat-modal modal-animated" onClick={(event) => event.stopPropagation()}>
+            <Chat provider={activeProvider} title={`Chat with ${activeProvider.name}`} subtitle="Provider Chat" />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

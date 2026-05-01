@@ -1,6 +1,13 @@
 import React from 'react';
 
-function ProviderCard({ provider, onSelect, isSelected, onBook, bookingLoading }) {
+function ProviderCard({
+  provider,
+  onSelect,
+  isSelected,
+  onBook,
+  onChat,
+  bookingLoading,
+}) {
   const handleSelect = () => {
     if (onSelect) {
       onSelect(provider);
@@ -48,11 +55,11 @@ function ProviderCard({ provider, onSelect, isSelected, onBook, bookingLoading }
       <div className="provider-meta">
         <div>
           <span className="meta-label">Rating</span>
-          <strong>{provider.rating}/5</strong>
+          <strong>{provider.ratingValue || provider.rating || provider.averageRating || 0}/5</strong>
         </div>
         <div>
-          <span className="meta-label">Price</span>
-          <strong>{provider.priceLabel || provider.price}</strong>
+          <span className="meta-label">Rate</span>
+          <strong>{provider.hourlyPriceLabel || provider.priceLabel}/hour</strong>
         </div>
         <div>
           <span className="meta-label">Distance</span>
@@ -60,23 +67,37 @@ function ProviderCard({ provider, onSelect, isSelected, onBook, bookingLoading }
         </div>
         <div>
           <span className="meta-label">Availability</span>
-          <strong>{provider.availability || 'Available today'}</strong>
+          <strong>{typeof provider.availability === 'string' ? provider.availability : 'Available today'}</strong>
         </div>
       </div>
 
-      <button
-        type="button"
-        className={provider.isBooked ? 'btn btn-success provider-cta' : 'btn btn-primary provider-cta'}
-        disabled={bookingLoading}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (onBook) {
-            onBook(provider);
-          }
-        }}
-      >
-        {bookingLoading ? 'Booking...' : provider.isBooked ? 'Booked' : 'Book Now'}
-      </button>
+      <div className="provider-card-actions">
+        <button
+          type="button"
+          className="btn btn-secondary provider-secondary-cta"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (onChat) {
+              onChat(provider);
+            }
+          }}
+        >
+          Chat with Provider
+        </button>
+        <button
+          type="button"
+          className={provider.isBooked ? 'btn btn-success provider-cta' : 'btn btn-primary provider-cta'}
+          disabled={bookingLoading}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (onBook) {
+              onBook(provider);
+            }
+          }}
+        >
+          {bookingLoading ? 'Booking...' : provider.isBooked ? 'Booked' : 'Book Now'}
+        </button>
+      </div>
     </article>
   );
 }

@@ -9,6 +9,7 @@ const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Account = lazy(() => import('./pages/Account'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const Invoice = lazy(() => import('./pages/Invoice'));
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const token = localStorage.getItem('smartlocal_token');
@@ -85,6 +86,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <Account />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/invoice/:bookingId"
+              element={
+                <ProtectedRoute>
+                  <Invoice />
                 </ProtectedRoute>
               }
             />

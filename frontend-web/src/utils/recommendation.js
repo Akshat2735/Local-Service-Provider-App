@@ -18,8 +18,8 @@ export function recommendProviders(user, providers) {
         return secondPreferenceBoost - firstPreferenceBoost;
       }
 
-      if (firstProvider.rating !== secondProvider.rating) {
-        return secondProvider.rating - firstProvider.rating;
+      if (firstProvider.ratingValue !== secondProvider.ratingValue) {
+        return secondProvider.ratingValue - firstProvider.ratingValue;
       }
 
       if (firstProvider.priceValue !== secondProvider.priceValue) {
